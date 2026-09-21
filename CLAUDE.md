@@ -21,22 +21,27 @@ For local development, the easiest storage backends are:
 - **Local ClickHouse**: Set `ch_dsn` to your local ClickHouse instance
 
 ### Configuration Management
-The archiver uses the Kong library for centralized configuration management. All configuration is loaded from environment variables with comprehensive validation.
+The archiver uses Kong for configuration. Application and storage settings come from environment variables; the PostgreSQL connection does not.
 
-#### Required Environment Variables
+#### PostgreSQL Connection
+Handled by `pgdb.OpenPool()` from `go.ntppool.org/common/database/pgdb` (see `db/pool.go`). Precedence, highest first:
+1. `DATABASE_URI` environment variable
+2. `DATABASE_CONFIG_FILE` environment variable (path to a YAML file)
+3. `database.yaml` in the working directory, then `/vault/secrets/database.yaml`
+4. Standard `PG*` environment variables (`PGHOST`, `PGUSER`, ...)
 
-**MySQL Database Connection**:
-- `db_host` - MySQL host (e.g., `10.43.173.158`)
-- `db_database` - Database name (e.g., `askntp`)
-- `db_user` - Database username
-- `db_pass` - Database password
+`database.yaml` format:
+```yaml
+postgres:
+  host: localhost
+  port: 5432
+  user: archiver
+  pass: secret
+  name: ntppool
+  sslmode: prefer
+```
 
-**Database Connection Pool** (optional, with defaults):
-- `db_max_idle_conns=10` - Maximum idle connections
-- `db_max_open_conns=10` - Maximum open connections
-- `db_max_idle_time=2m` - Maximum idle connection time
-- `db_max_lifetime=5m` - Maximum connection lifetime
-- `db_timeout=10s` - Connection timeout
+Pool size is set in code (`MaxConns = 25`, `MinConns = 2`) and only applies when using a config file.
 
 **Application Settings** (optional, with defaults):
 - `retention_days=15` - Data retention period in days
@@ -64,13 +69,12 @@ At least one storage backend must be configured:
 
 ### Development Environment
 - Environment files: `ntppool.*.env` (various environments: beta, prod, local)
-- Configuration: Uses Viper for config management, supports `--config` flag
 - Service keys: Stored in `keys/` directory for different environments
 
 ## Architecture
 
 ### Core Components
-- **Main Application**: `cmd/archiver/` - CLI tool using Cobra framework
+- **Main Application**: `cmd/archiver/` - CLI tool using Kong
 - **Storage Interface**: `storage/storage.go` - Defines `Archiver` interface with `Store()`, `BatchSizeMinMaxTime()`, `Close()` methods
 - **Storage Backends**: Multiple implementations in `storage/` subdirectories
 - **Data Models**: `logscore` package for log score data structures
@@ -93,15 +97,16 @@ Backend selection is handled by `SetupArchiver()` function in `archiver.go`.
 - `go.ntppool.org/common` - NTP Pool common utilities
 
 ### Database Integration
-- Uses `go.ntppool.org/archiver/db` for database connections
-- MySQL integration via `github.com/go-sql-driver/mysql` and `github.com/jmoiron/sqlx`
-- Implements distributed locking using MySQL's `GET_LOCK()` function
-- MySQL schema available at: https://raw.githubusercontent.com/ntppool/monitor/refs/heads/main/schema.sql
-- ClickHouse schema documentation: TODO - needs to be extracted and documented
+- Uses `go.ntppool.org/archiver/db` for database connections: `pgxpool` via `pgdb`, with `scany/pgxscan` for struct scanning
+- Queries use `$1, $2` placeholders
+- Only one archiver runs per table: `pg_try_advisory_lock(hashtext(name))` in `cmd/archiver/main.go`
+- PostgreSQL schema: `schema.sql` in the monitor repo (`~/src/go/ntp/monitor/schema.sql`)
+- ClickHouse `log_scores_shard4` schema: `schema/` and `docs/log_scores_shard4-*.md`
+- MySQL to PostgreSQL migration notes: `docs/postgres-migration.md`
 
 ## Configuration
 - **Kong-based Configuration**: Centralized configuration management with validation
-- **Environment Variables**: All configuration loaded from environment variables
+- **Environment Variables**: Application and storage settings; the database connection comes from `database.yaml` (see above)
 - **Built-in Validation**: Fail-fast startup with clear error messages for missing/invalid config
 - **Storage Backend Detection**: Automatically detects and validates available storage backends
 - **Multi-environment setup**: Different `.env` files for various environments
@@ -110,5 +115,5 @@ Backend selection is handled by `SetupArchiver()` function in `archiver.go`.
 ## Deployment
 - Linux builds via `make linux`
 - Kubernetes deployment
-- Docker image: `askbjoernhansen/ntppool-archiver:1.0`
-- Drone CI integration with `drone sign` command
+- Docker image: `harbor.ntppool.org/ntppool/archiver` (tags have no `v` prefix, e.g. `2.0.0`)
+- Woodpecker CI (`.woodpecker.yaml`) builds and pushes the image
