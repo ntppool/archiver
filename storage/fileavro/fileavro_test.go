@@ -2,12 +2,14 @@ package fileavro
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/linkedin/goavro/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.ntppool.org/archiver/logscore"
@@ -150,6 +152,50 @@ func TestStoreWriter(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, 1, count)
 		assert.Greater(t, buf.Len(), 0, "Buffer should contain avro data")
+	})
+
+	t.Run("status", func(t *testing.T) {
+		var buf bytes.Buffer
+
+		active := "active"
+		logscores := []*logscore.LogScore{
+			{ID: 1, ServerID: 20, MonitorID: 10, Ts: 1640995200, Status: &active},
+			{ID: 2, ServerID: 21, MonitorID: 11, Ts: 1640995260},
+		}
+
+		count, err := archiver.StoreWriter(&buf, logscores)
+		require.NoError(t, err)
+		assert.Equal(t, 2, count)
+
+		r, err := goavro.NewOCFReader(&buf)
+		require.NoError(t, err)
+
+		// "default": null is what lets a reader using this schema read
+		// files written before the field existed. goavro has no schema
+		// resolution to exercise that, so check the declared default.
+		var schema struct {
+			Fields []map[string]any `json:"fields"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(r.Codec().Schema()), &schema))
+		var found bool
+		for _, f := range schema.Fields {
+			if f["name"] == "status" {
+				found = true
+				def, ok := f["default"]
+				assert.True(t, ok, "status has a default")
+				assert.Nil(t, def, "status default is null")
+			}
+		}
+		assert.True(t, found, "status field in schema")
+
+		var statuses []any
+		for r.Scan() {
+			row, err := r.Read()
+			require.NoError(t, err)
+			statuses = append(statuses, row.(map[string]any)["status"])
+		}
+		require.NoError(t, r.Err())
+		assert.Equal(t, []any{map[string]any{"string": "active"}, nil}, statuses)
 	})
 
 	t.Run("multiple logscores", func(t *testing.T) {

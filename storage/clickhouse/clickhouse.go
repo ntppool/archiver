@@ -65,8 +65,8 @@ func (a *CHArchiver) Store(logscores []*logscore.LogScore) (int, error) {
 
 	stmt, err := tx.Prepare(`
 		INSERT INTO log_scores
-			(server_id, monitor_id, ts, score, step, offset, rtt, leap, error)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+			(server_id, monitor_id, ts, score, step, offset, rtt, leap, error, status)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return 0, err
 	}
@@ -115,7 +115,7 @@ func (a *CHArchiver) Store(logscores []*logscore.LogScore) (int, error) {
 			ts,
 			float32(l.Score), float32(l.Step),
 			offset, rtt,
-			leap, lsError,
+			leap, lsError, l.Status,
 		)
 		if err != nil {
 			log.Printf("insert error for %+v: %s", l, err)

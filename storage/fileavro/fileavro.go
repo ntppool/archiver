@@ -94,7 +94,8 @@ func (a *AvroArchiver) StoreWriter(fh io.ReadWriter, logscores []*logscore.LogSc
 		  {"name": "offset", "type": ["null", "float"]},
 		  {"name": "rtt", "type": ["null", "int"]},
 		  {"name": "leap", "type": ["null", "int"]},
-		  {"name": "error", "type": ["null", "string"]}
+		  {"name": "error", "type": ["null", "string"]},
+		  {"name": "status", "type": ["null", "string"], "default": null}
 		 ]
 	}`)
 	if err != nil {
@@ -157,6 +158,11 @@ func (a *AvroArchiver) StoreWriter(fh io.ReadWriter, logscores []*logscore.LogSc
 			lsError = goavro.Union("string", ls.Meta.Error)
 		}
 
+		var status interface{}
+		if ls.Status != nil {
+			status = goavro.Union("string", *ls.Status)
+		}
+
 		avromap := map[string]interface{}{
 			"id":         ls.ID,
 			"server_id":  ls.ServerID,
@@ -168,6 +174,7 @@ func (a *AvroArchiver) StoreWriter(fh io.ReadWriter, logscores []*logscore.LogSc
 			"rtt":        rtt,
 			"leap":       leap,
 			"error":      lsError,
+			"status":     status,
 		}
 
 		// textual, err := codec.TextualFromNative(nil, avromap)

@@ -71,6 +71,7 @@ func TestStore(t *testing.T) {
 				nil,              // rtt (null)
 				nil,              // leap (null)
 				nil,              // error (null)
+				nil,              // status (null)
 			).
 			WillReturnResult(sqlmock.NewResult(1, 1))
 
@@ -115,6 +116,7 @@ func TestStore(t *testing.T) {
 				sqlmock.AnyArg(),                  // rtt (uint32 pointer)
 				sqlmock.AnyArg(),                  // leap (uint8 pointer)
 				"test error",                      // error
+				nil,                               // status
 			).
 			WillReturnResult(sqlmock.NewResult(1, 1))
 
@@ -159,6 +161,7 @@ func TestStore(t *testing.T) {
 				nil,              // rtt
 				nil,              // leap
 				nil,              // error
+				nil,              // status
 			).
 			WillReturnResult(sqlmock.NewResult(1, 1))
 
@@ -174,6 +177,7 @@ func TestStore(t *testing.T) {
 				nil,              // rtt
 				nil,              // leap
 				nil,              // error
+				nil,              // status
 			).
 			WillReturnResult(sqlmock.NewResult(1, 1))
 
@@ -207,6 +211,43 @@ func TestStore(t *testing.T) {
 		count, err := archiver.Store(logscores)
 		assert.NoError(t, err)
 		assert.Equal(t, 2, count)
+	})
+
+	t.Run("status", func(t *testing.T) {
+		status := "testing"
+		mock.ExpectBegin()
+		mock.ExpectPrepare("INSERT INTO log_scores")
+
+		mock.ExpectExec("INSERT INTO log_scores").
+			WithArgs(
+				uint32(24),       // server_id
+				uint32(14),       // monitor_id
+				sqlmock.AnyArg(), // ts
+				float32(19.0),    // score
+				float32(0.5),     // step
+				nil,              // offset
+				nil,              // rtt
+				nil,              // leap
+				nil,              // error
+				"testing",        // status
+			).
+			WillReturnResult(sqlmock.NewResult(1, 1))
+
+		mock.ExpectCommit()
+
+		count, err := archiver.Store([]*logscore.LogScore{
+			{
+				ID:        127,
+				ServerID:  24,
+				MonitorID: 14,
+				Ts:        1640995440,
+				Score:     19.0,
+				Step:      0.5,
+				Status:    &status,
+			},
+		})
+		assert.NoError(t, err)
+		assert.Equal(t, 1, count)
 	})
 
 	assert.NoError(t, mock.ExpectationsWereMet())
@@ -269,7 +310,7 @@ func TestStoreErrors(t *testing.T) {
 		mock.ExpectExec("INSERT INTO log_scores").
 			WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
 				sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
-				sqlmock.AnyArg()).
+				sqlmock.AnyArg(), sqlmock.AnyArg()).
 			WillReturnError(sql.ErrConnDone)
 
 		mock.ExpectRollback()
@@ -298,7 +339,7 @@ func TestStoreErrors(t *testing.T) {
 		mock.ExpectExec("INSERT INTO log_scores").
 			WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
 				sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
-				sqlmock.AnyArg()).
+				sqlmock.AnyArg(), sqlmock.AnyArg()).
 			WillReturnResult(sqlmock.NewResult(1, 1))
 
 		mock.ExpectCommit().WillReturnError(sql.ErrTxDone)
@@ -486,7 +527,7 @@ func TestStoreOffset(t *testing.T) {
 			mock.ExpectExec("INSERT INTO log_scores").
 				WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
 					sqlmock.AnyArg(), tt.want, sqlmock.AnyArg(), sqlmock.AnyArg(),
-					sqlmock.AnyArg()).
+					sqlmock.AnyArg(), sqlmock.AnyArg()).
 				WillReturnResult(sqlmock.NewResult(1, 1))
 			mock.ExpectCommit()
 

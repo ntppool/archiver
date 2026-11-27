@@ -72,6 +72,13 @@ func (source *Source) Process(ctx context.Context, s storage.ArchiveStatus) erro
 		return err
 	}
 
+	// status is NULL-able and absent from older databases and from the
+	// log_scores_test / log_scores_archive tables.
+	hasStatus, err := source.checkField(ctx, "status")
+	if err != nil {
+		return err
+	}
+
 	// check that there are min entries to copy
 	var count int
 	if s.LogScoreID.Valid && s.LogScoreID.Int64 > 0 {
@@ -122,6 +129,9 @@ func (source *Source) Process(ctx context.Context, s storage.ArchiveStatus) erro
 		if hasRTT {
 			fields = fields + ",rtt"
 		}
+		if hasStatus {
+			fields = fields + ",status::text"
+		}
 
 		rows, err := db.Pool.Query(ctx,
 			fmt.Sprintf(
@@ -162,6 +172,9 @@ func (source *Source) Process(ctx context.Context, s storage.ArchiveStatus) erro
 			}
 			if hasRTT {
 				fields = append(fields, &rtt)
+			}
+			if hasStatus {
+				fields = append(fields, &ls.Status)
 			}
 
 			err := rows.Scan(fields...)

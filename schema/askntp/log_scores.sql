@@ -12,6 +12,7 @@ CREATE TABLE askntp.log_scores
     `leap` Nullable(UInt8) CODEC(ZSTD(3)),
     `warning` LowCardinality(Nullable(String)) CODEC(ZSTD(3)),
     `error` LowCardinality(Nullable(String)) CODEC(ZSTD(3)),
+    `status` LowCardinality(Nullable(String)) CODEC(ZSTD(3)),
     `dt` Date ALIAS toDate(ts)
 )
 ENGINE = Distributed('scores', 'askntp', 'log_scores_shard4', server_id)

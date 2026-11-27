@@ -20,6 +20,10 @@ type LogScore struct {
 	Offset    *float64         `json:"of" msgpack:"of"`
 	RTT       *int64           `json:"rtt" msgpack:"rtt"`
 	Meta      LogScoreMetadata `json:"attributes,omitempty"`
+	// Status is the status the monitor had for the server when it
+	// measured; nil for scorer rows and rows from before the column
+	// existed.
+	Status *string `json:"status,omitempty" msgpack:"status,omitempty"`
 }
 
 type LogScoreMetadata struct {

@@ -10,6 +10,7 @@ CREATE TABLE ntpbeta.log_scores_shard4
     `leap` Nullable(UInt8) CODEC(ZSTD(3)),
     `warning` LowCardinality(Nullable(String)) CODEC(ZSTD(3)),
     `error` LowCardinality(Nullable(String)) CODEC(ZSTD(3)),
+    `status` LowCardinality(Nullable(String)) CODEC(ZSTD(3)),
     `dt` Date ALIAS toDate(ts)
 )
 ENGINE = ReplicatedMergeTree('/clickhouse/tables/{uuid}/{shard}', '{replica}')
