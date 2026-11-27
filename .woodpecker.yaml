@@ -1,43 +1,19 @@
 when:
   - event: [push, pull_request, tag, manual]
 
-variables:
-  - &go_env
-    GOMODCACHE: /go/pkg/mod
-    GOCACHE: /go/pkg/cache
-  - &go_volumes
-    - go-pkg:/go/pkg
-
 steps:
   - name: test
-    image: golang:1.25.14
-    pull: true
-    environment: *go_env
-    volumes: *go_volumes
-    commands:
-      - go test -v
-      - go build
-      - go mod vendor
+    image: harbor.ntppool.org/dev/woodpecker-std/go-test:v1
 
-  - name: generate-tags
-    image: ghcr.io/abh/woodpecker-docker-tags-plugin:0.2.1-abh
-    pull: true
+  - name: build
+    image: harbor.ntppool.org/dev/woodpecker-std/go-build:v1
     settings:
-      tags: |
-        branch
-        sha
-        edge -v latest
-        semver --auto
+      binaries:
+        - name: archiver
+          package: ./cmd/archiver
 
   - name: docker
-    image: woodpeckerci/plugin-kaniko:2.3.2
-    pull: true
+    image: harbor.ntppool.org/dev/woodpecker-std/docker:v1
+    depends_on: [build]
     settings:
-      dockerfile: Dockerfile
-      registry: harbor.ntppool.org
       repo: ntppool/archiver
-      cache: true
-      username:
-        from_secret: harbor_username
-      password:
-        from_secret: harbor_password
