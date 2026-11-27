@@ -13,10 +13,9 @@ import (
 	"go.ntppool.org/archiver/storage/gcsavro"
 )
 
-// SetupArchiver returns an Archiver type (mysql, influxdb, bigquery, ...)
+// SetupArchiver returns an Archiver type (clickhouse, bigquery, fileavro, ...)
 func SetupArchiver(name string, configParam string) (storage.Archiver, error) {
 	switch name {
-	// case "mysql":
 	case "influxdb":
 		return nil, errors.New("influxdb support has been removed")
 	case "fileavro":

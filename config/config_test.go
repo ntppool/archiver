@@ -177,7 +177,6 @@ func TestValidate(t *testing.T) {
 	}
 }
 
-
 func TestIsValidTable(t *testing.T) {
 	cfg := &Config{
 		App: App{
@@ -230,19 +229,11 @@ func TestSpecialEnvironmentVariables(t *testing.T) {
 	// Test GOOGLE_APPLICATION_CREDENTIALS
 	os.Setenv("GOOGLE_APPLICATION_CREDENTIALS", "/path/to/creds.json")
 	os.Setenv("retention_days", "30")
-	os.Setenv("db_host", "localhost")
-	os.Setenv("db_database", "testdb")
-	os.Setenv("db_user", "testuser")
-	os.Setenv("db_pass", "testpass")
 	os.Setenv("avro_path", "/tmp/test")
 
 	defer func() {
 		os.Unsetenv("GOOGLE_APPLICATION_CREDENTIALS")
 		os.Unsetenv("retention_days")
-		os.Unsetenv("db_host")
-		os.Unsetenv("db_database")
-		os.Unsetenv("db_user")
-		os.Unsetenv("db_pass")
 		os.Unsetenv("avro_path")
 	}()
 
